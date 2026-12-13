@@ -31,6 +31,7 @@ model User {
   profileCompletion   Int      @default(0) @map("profile_completion")
   isVerified          Boolean  @default(false) @map("is_verified")
   verificationBadges  Json?    @map("verification_badges")
+  verificationRequest Json?   @map("verification_request")
   onboardingCompleted Boolean  @default(false) @map("onboarding_completed")
   createdAt           DateTime @default(now()) @map("created_at")
   updatedAt           DateTime @updatedAt @map("updated_at")

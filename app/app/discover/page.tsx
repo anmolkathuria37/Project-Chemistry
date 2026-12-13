@@ -14,6 +14,7 @@ type DiscoveryProfile = Profile & {
   shared_interests: string[];
   compatibility: number;
   match_reasons: string[];
+  match_breakdown?: { sharedInterests: number; sharedCategories: number; relationshipIntent: number; ageFit: number; locationFit: number; profileQuality: number };
 };
 
 export default function DiscoverPage() {
@@ -283,7 +284,7 @@ export default function DiscoverPage() {
               </div>
               {currentProfile.is_verified && (
                 <div className="flex items-center gap-1 bg-white/20 backdrop-blur rounded-full px-2 py-1 text-xs">
-                  <Shield className="w-3 h-3" /> Verified
+                  <Shield className="w-3 h-3" /> Profile reviewed
                 </div>
               )}
             </div>
@@ -304,6 +305,22 @@ export default function DiscoverPage() {
                       <span key={reason} className="text-xs bg-white/20 backdrop-blur rounded-full px-2.5 py-0.5">
                         {reason}
                       </span>
+                    ))}
+                  </div>
+                )}
+                {currentProfile.match_breakdown && (
+                  <div className="rounded-xl border border-white/15 bg-black/20 backdrop-blur-sm p-3 space-y-2">
+                    <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-white/75">Chemistry signals · estimated</p>
+                    {[
+                      ['Shared interests', currentProfile.match_breakdown.sharedInterests],
+                      ['Relationship goals', currentProfile.match_breakdown.relationshipIntent],
+                      ['Location fit', currentProfile.match_breakdown.locationFit],
+                      ['Profile quality', currentProfile.match_breakdown.profileQuality],
+                    ].map(([label, value]) => (
+                      <div key={String(label)}>
+                        <div className="flex justify-between text-[10px] mb-1"><span>{label}</span><span>{value}%</span></div>
+                        <div className="h-1 rounded-full bg-white/20 overflow-hidden"><div className="h-full rounded-full bg-white/85" style={{ width: value + '%' }} /></div>
+                      </div>
                     ))}
                   </div>
                 )}

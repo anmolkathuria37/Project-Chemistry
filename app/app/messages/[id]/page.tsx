@@ -103,6 +103,7 @@ export default function ChatPage() {
         .order('created_at', { ascending: true });
 
       if (msgs) setMessages(msgs as unknown as MessageType[]);
+      const latest = msgs && msgs.length ? msgs[msgs.length - 1].created_at : new Date(Date.now() - 60000).toISOString();
 
       // Mark messages from other as read
       if (msgs) {
@@ -113,6 +114,7 @@ export default function ChatPage() {
           }
         }
       }
+      return latest;
     } catch {
       // silent
     } finally {
@@ -121,17 +123,30 @@ export default function ChatPage() {
   }, [user, conversationId, router]);
 
   useEffect(() => {
-    fetchMessages();
-    const interval = setInterval(fetchMessages, 3000);
-    return () => clearInterval(interval);
-  }, [fetchMessages]);
+    let source: EventSource | null = null;
+    let disposed = false;
+    const fallback = setInterval(() => { void fetchMessages(); }, 12000);
+    void fetchMessages().then((latest) => {
+      if (disposed) return;
+      const after = typeof latest === 'string' ? latest : new Date(Date.now() - 60000).toISOString();
+      source = new EventSource('/api/chat/stream/' + encodeURIComponent(conversationId) + '?after=' + encodeURIComponent(after));
+      source.addEventListener('message', (event) => {
+        try {
+          const incoming = JSON.parse((event as MessageEvent).data) as MessageType;
+          setMessages((current) => current.some((message) => message.id === incoming.id) ? current : [...current, incoming]);
+        } catch { /* Ignore malformed stream events. */ }
+      });
+      source.onerror = () => { /* EventSource reconnects; periodic fetch is the safety net. */ };
+    });
+    return () => { disposed = true; source?.close(); clearInterval(fallback); };
+  }, [fetchMessages, conversationId]);
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages]);
 
   const handleSend = async () => {
-    if (!input.trim() || !user || !conversationId) return;
+    if (!input.trim() || !user || !conversationId || input.trim().length > 2000) return;
     setSending(true);
     const content = input.trim();
     setInput('');
@@ -298,6 +313,7 @@ export default function ChatPage() {
                   }`}
                 >
                   {msg.content}
+                  <span className={'block text-[10px] mt-1 ' + (isMine ? 'text-white/65 text-right' : 'text-muted-foreground')}>{new Date(msg.created_at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}{isMine && msg.read_at ? ' · Read' : ''}</span>
                 </div>
               </div>
             );
@@ -312,7 +328,8 @@ export default function ChatPage() {
           value={input}
           onChange={(e) => setInput(e.target.value)}
           onKeyDown={(e) => e.key === 'Enter' && !e.shiftKey && (e.preventDefault(), handleSend())}
-          placeholder="Type a message..."
+          placeholder="Write something thoughtful…"
+          maxLength={2000}
           className="rounded-full flex-1"
           disabled={sending}
         />

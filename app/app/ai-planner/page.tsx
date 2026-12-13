@@ -34,6 +34,7 @@ export default function AIPlannerPage() {
   const [preferredDate, setPreferredDate] = useState('');
   const [ideas, setIdeas] = useState<Idea[]>([]);
   const [loading, setLoading] = useState(false);
+  const [notice, setNotice] = useState('');
 
   const generate = async () => {
     const amount = Number(budget);
@@ -43,6 +44,7 @@ export default function AIPlannerPage() {
     }
     setLoading(true);
     setIdeas([]);
+    setNotice('');
     try {
       const response = await fetch('/api/ai/date-ideas', {
         method: 'POST',
@@ -52,6 +54,7 @@ export default function AIPlannerPage() {
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || 'Could not generate date ideas.');
       setIdeas(result.ideas as Idea[]);
+      setNotice(typeof result.notice === 'string' ? result.notice : '');
       toast.success('Your AI date ideas are ready!');
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'Something went wrong.');
@@ -135,6 +138,8 @@ export default function AIPlannerPage() {
         </Button>
         <p className="text-[11px] text-muted-foreground mt-3">Your interests and broad location preferences may be used to personalize suggestions. Your API key stays on the server.</p>
       </section>
+
+      {notice && <div role='status' className='mt-5 rounded-2xl border border-amber-200 bg-amber-50 text-amber-950 p-4 text-sm'>{notice}</div>}
 
       {ideas.length > 0 && (
         <section className="mt-9 space-y-4">

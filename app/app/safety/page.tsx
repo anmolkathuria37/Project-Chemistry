@@ -3,8 +3,14 @@
 import Link from 'next/link';
 import { Shield, AlertTriangle, Ban, Flag, Phone, MapPin, Heart, Eye, Lock, FileText, Users } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { useEffect, useState } from 'react';
+import { toast } from 'sonner';
 
 export default function SafetyPage() {
+ const [verification,setVerification]=useState<{isVerified:boolean;request:{status?:string}|null}>({isVerified:false,request:null});
+ const [requesting,setRequesting]=useState(false);
+ useEffect(()=>{fetch('/api/verification',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(data=>{if(data)setVerification(data);}).catch(()=>undefined);},[]);
+ async function requestReview(){setRequesting(true);try{const r=await fetch('/api/verification',{method:'POST'});const b=await r.json();if(!r.ok)throw new Error(b.error||'Could not submit request.');setVerification(v=>({...v,request:{status:'pending'}}));toast.success('Your profile review request has been submitted.');}catch(e){toast.error(e instanceof Error?e.message:'Could not submit request.');}finally{setRequesting(false);}}
   return (
     <div className="max-w-3xl mx-auto px-6 pt-8 pb-8">
       <div className="text-center mb-8">
@@ -15,6 +21,13 @@ export default function SafetyPage() {
         <p className="text-muted-foreground mt-2">Your safety is our top priority. Here&apos;s how we protect you and what you can do.</p>
       </div>
 
+      <section className="rounded-3xl border border-primary/15 bg-card p-5 sm:p-6 mb-6 shadow-soft">
+        <div className="flex items-start gap-3"><div className="w-11 h-11 rounded-2xl bg-primary/10 flex items-center justify-center shrink-0"><Shield className="w-5 h-5 text-primary"/></div>
+          <div className="flex-1"><h2 className="font-semibold">Profile authenticity review</h2>
+            <p className="text-sm text-muted-foreground mt-1">Request a manual review of your profile. We do not collect government IDs or biometric data in this process.</p>
+            {verification.isVerified ? <p className="text-sm text-emerald-700 font-medium mt-3">Your profile has been reviewed.</p> : verification.request?.status === 'pending' ? <p className="text-sm text-amber-700 font-medium mt-3">Your review is pending with our team.</p> : <Button className="mt-3 rounded-full" onClick={() => void requestReview()} disabled={requesting}>{requesting ? 'Submitting…' : 'Request profile review'}</Button>}
+          </div></div>
+      </section>
       {/* Quick actions */}
       <div className="grid sm:grid-cols-2 gap-4 mb-8">
         <Link href="/app/messages" className="bg-card rounded-2xl border border-border/50 p-5 hover:shadow-card transition-all">

@@ -33,7 +33,7 @@ export async function GET() {
   try {
     const me = await prisma.user.findUnique({
       where: { id: userId },
-      include: { preferences: true, interests: { include: { interest: { select: { name: true } } } } },
+      include: { preferences: true, interests: { include: { interest: { select: { name: true, category: true } } } } },
     });
     if (!me || !me.dateOfBirth) return NextResponse.json({ error: 'Complete your adult profile to discover matches.' }, { status: 400 });
 
@@ -52,6 +52,7 @@ export async function GET() {
 
     const myAge = ageOn(me.dateOfBirth);
     const myInterests = me.interests.map((item) => item.interest.name);
+    const myCategories = new Set(me.interests.map((item) => item.interest.category.toLowerCase()));
     const preference = me.preferences;
     const interestedIn = strings(preference?.interestedIn);
     const positiveIds = likes.map((x) => x.likedId);
@@ -59,7 +60,7 @@ export async function GET() {
 
     const history = await prisma.userInterest.findMany({
       where: { userId: { in: [...positiveIds, ...negativeIds] } },
-      include: { interest: { select: { name: true } } },
+      include: { interest: { select: { name: true, category: true } } },
     });
     const positive = new Map<string, number>();
     const negative = new Map<string, number>();
@@ -88,7 +89,7 @@ export async function GET() {
       orderBy: { updatedAt: 'desc' },
       include: {
         preferences: true,
-        interests: { include: { interest: { select: { name: true } } } },
+        interests: { include: { interest: { select: { name: true, category: true } } } },
       },
     });
 
@@ -104,6 +105,8 @@ export async function GET() {
 
       const theirInterests = candidate.interests.map((item) => item.interest.name);
       const shared = myInterests.filter((name) => theirInterests.includes(name));
+      const theirCategories = new Set(candidate.interests.map((item) => item.interest.category.toLowerCase()));
+      const sharedCategories = Array.from(myCategories).filter((category) => theirCategories.has(category));
       const union = new Set([...myInterests, ...theirInterests]).size;
       const jaccard = union ? shared.length / union : 0;
       const interestAffinity = theirInterests.length
@@ -119,15 +122,14 @@ export async function GET() {
       const sameCity = Boolean(me.city && candidate.city && me.city.toLowerCase() === candidate.city.toLowerCase());
       const completeness = Math.max(0, Math.min(100, candidate.profileCompletion)) / 100;
       const inboundLike = inbound.has(candidate.id);
-      const score = Math.round(Math.min(99,
-        35 * jaccard +
-        25 * personalized +
-        15 * sameIntent +
-        10 * completeness +
-        5 * Number(sameNeighborhood) +
-        5 * Number(sameCity) +
-        5 * Number(inboundLike)
-      ));
+      const ageCompatibility = Math.max(0, 1 - Math.abs(myAge - candidateAge) / 18);
+      const categoryCompatibility = myCategories.size ? sharedCategories.length / myCategories.size : 0.5;
+      const locationCompatibility = sameNeighborhood ? 1 : sameCity ? 0.72 : 0.25;
+      const score = Math.round(Math.min(99, 100 * (
+        0.28 * jaccard + 0.14 * categoryCompatibility + 0.18 * sameIntent +
+        0.12 * ageCompatibility + 0.12 * locationCompatibility +
+        0.10 * personalized + 0.04 * completeness + 0.02 * Number(inboundLike)
+      )));
       const reasons: string[] = [];
       if (shared.length) reasons.push(`You share ${shared.length} interest${shared.length === 1 ? '' : 's'}`);
       if (sameNeighborhood) reasons.push(`You're both in ${candidate.neighborhood}`);
@@ -155,11 +157,12 @@ export async function GET() {
         updated_at: candidate.updatedAt.toISOString(),
         shared_interests: shared,
         compatibility: score,
+        match_breakdown: { sharedInterests: Math.round(jaccard * 100), sharedCategories: Math.round(categoryCompatibility * 100), relationshipIntent: Math.round(sameIntent * 100), ageFit: Math.round(ageCompatibility * 100), locationFit: Math.round(locationCompatibility * 100), profileQuality: Math.round(completeness * 100) },
         match_reasons: reasons,
       }];
     }).sort((a, b) => b.compatibility - a.compatibility);
 
-    return NextResponse.json({ profiles: ranked.slice(0, 40), algorithm: 'hybrid-feedback-v1' }, {
+    return NextResponse.json({ profiles: ranked.slice(0, 40), algorithm: 'chemistry-hybrid-v2' }, {
       headers: { 'Cache-Control': 'no-store, private' },
     });
   } catch (error) {

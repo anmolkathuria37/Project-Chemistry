@@ -43,7 +43,7 @@ export function AppNav() {
   return (
     <>
       {/* Desktop top nav */}
-      <header className="fixed top-0 left-0 right-0 z-40 h-16 bg-card/80 backdrop-blur-md border-b border-border/50">
+      <header className="fixed top-0 left-0 right-0 z-40 h-16 bg-background/75 backdrop-blur-xl border-b border-border/60 shadow-[0_8px_32px_-24px_rgba(60,20,32,0.4)]">
         <div className="max-w-7xl mx-auto h-full px-6 flex items-center justify-between">
           <Link href="/app/discover" className="flex items-center gap-2">
             <div className="w-8 h-8 rounded-full bg-burgundy-gradient flex items-center justify-center">
@@ -52,7 +52,7 @@ export function AppNav() {
             <span className="font-display text-lg font-bold text-foreground hidden sm:block">Chemistry</span>
           </Link>
 
-          <nav className="hidden md:flex items-center gap-1">
+          <nav className="hidden md:flex items-center gap-0.5 rounded-full border border-border/60 bg-card/65 p-1 shadow-inner">
             {NAV_ITEMS.map((item) => {
               const isActive = pathname === item.href;
               return (
@@ -60,7 +60,7 @@ export function AppNav() {
                   key={item.href}
                   href={item.href}
                   className={cn(
-                    'flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-medium transition-colors',
+                    'flex items-center gap-2 px-3 py-2 rounded-full text-sm font-medium transition-all',
                     isActive
                       ? 'bg-primary/10 text-primary'
                       : 'text-muted-foreground hover:text-foreground hover:bg-muted/50'
@@ -117,7 +117,7 @@ export function AppNav() {
       </header>
 
       {/* Mobile bottom nav */}
-      <nav className="fixed bottom-0 left-0 right-0 z-40 md:hidden bg-card/90 backdrop-blur-md border-t border-border/50">
+      <nav className="fixed bottom-0 left-0 right-0 z-40 md:hidden bg-background/88 backdrop-blur-xl border-t border-border/60 shadow-[0_-12px_32px_-24px_rgba(60,20,32,0.45)] pb-[env(safe-area-inset-bottom)]">
         <div className="flex items-center justify-around h-16">
           {NAV_ITEMS.filter((item) => item.href !== '/app/ai-planner').map((item) => {
             const isActive = pathname === item.href;
