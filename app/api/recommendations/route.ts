@@ -44,10 +44,10 @@ export async function GET() {
       prisma.like.findMany({ where: { likedId: userId }, select: { likerId: true } }),
     ]);
 
-    const excluded = new Set([userId, ...likes.map((x) => x.likedId), ...passes.map((x) => x.passedId)]);
+    const excluded = [userId, ...likes.map((x) => x.likedId), ...passes.map((x) => x.passedId)];
     for (const block of blocks) {
-      excluded.add(block.blockerId);
-      excluded.add(block.blockedId);
+      if (excluded.indexOf(block.blockerId) === -1) excluded.push(block.blockerId);
+      if (excluded.indexOf(block.blockedId) === -1) excluded.push(block.blockedId);
     }
 
     const myAge = ageOn(me.dateOfBirth);
@@ -64,16 +64,21 @@ export async function GET() {
     const positive = new Map<string, number>();
     const negative = new Map<string, number>();
     for (const item of history) {
-      const target = positiveIds.includes(item.userId) ? positive : negative;
+      const target = positiveIds.indexOf(item.userId) !== -1 ? positive : negative;
       target.set(item.interest.name, (target.get(item.interest.name) ?? 0) + 1);
     }
     const affinity = new Map<string, number>();
-    for (const name of Array.from(new Set([...positive.keys(), ...negative.keys()]))) {
+    const interestNames: string[] = [];
+    positive.forEach((_count, name) => interestNames.push(name));
+    negative.forEach((_count, name) => {
+      if (interestNames.indexOf(name) === -1) interestNames.push(name);
+    });
+    interestNames.forEach((name) => {
       affinity.set(name, (positive.get(name) ?? 0) - (negative.get(name) ?? 0));
-    }
+    });
 
     const candidates = await prisma.user.findMany({
-      where: { onboardingCompleted: true, dateOfBirth: { not: null }, id: { notIn: [...excluded] } },
+      where: { onboardingCompleted: true, dateOfBirth: { not: null }, id: { notIn: excluded } },
       take: 160,
       orderBy: { updatedAt: 'desc' },
       include: {
