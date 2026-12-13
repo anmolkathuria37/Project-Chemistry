@@ -2,7 +2,7 @@
 
 import Image from 'next/image';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef, type ChangeEvent } from 'react';
 import { useAuth } from '@/lib/auth-context';
 import { supabase } from '@/lib/supabase-client';
 import { Button } from '@/components/ui/button';
@@ -10,7 +10,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Progress } from '@/components/ui/progress';
-import { Camera, Check, Edit2, MapPin, Briefcase, GraduationCap, Shield, Heart, X } from 'lucide-react';
+import { Camera, Check, Edit2, MapPin, Briefcase, GraduationCap, Shield, Heart, X, Upload, Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
 
 const GENDERS = ['Woman', 'Man', 'Non-binary', 'Prefer not to say'];
@@ -30,7 +30,9 @@ export default function ProfilePage() {
   const [neighborhood, setNeighborhood] = useState('');
   const [bio, setBio] = useState('');
   const [photos, setPhotos] = useState<string[]>([]);
-  const [photoUrl, setPhotoUrl] = useState('');
+  const [uploadingPhotos, setUploadingPhotos] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState('');
+  const photoInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (profile) {
@@ -64,15 +66,59 @@ export default function ProfilePage() {
     fetchInterests();
   }, [user]);
 
-  const addPhoto = () => {
-    if (!photoUrl.trim() || photos.length >= 6) return;
-    if (photos.includes(photoUrl.trim())) return;
-    setPhotos([...photos, photoUrl.trim()]);
-    setPhotoUrl('');
+  const handlePhotoSelection = async (event: ChangeEvent<HTMLInputElement>) => {
+    const selected = Array.from(event.target.files || []);
+    event.target.value = '';
+    if (!selected.length) return;
+    const available = Math.max(0, 6 - photos.length);
+    if (!available) {
+      toast.error('You can add up to 6 profile photos.');
+      return;
+    }
+    if (selected.length > available) toast.message('Only the first ' + available + ' selected photo(s) will be added.');
+    setUploadingPhotos(true);
+    let added = 0;
+    try {
+      for (const [index, file] of selected.slice(0, available).entries()) {
+        if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+          toast.error(file.name + ': choose a JPEG, PNG or WebP image.');
+          continue;
+        }
+        if (file.size > 5 * 1024 * 1024) {
+          toast.error(file.name + ': image must be smaller than 5 MB.');
+          continue;
+        }
+        setUploadProgress('Uploading ' + (index + 1) + ' of ' + Math.min(selected.length, available) + '…');
+        const form = new FormData();
+        form.append('file', file);
+        const response = await fetch('/api/uploads', { method: 'POST', body: form });
+        const result = await response.json();
+        if (!response.ok || !result.url) throw new Error(result.error || 'Photo upload failed.');
+        setPhotos((current) => current.length < 6 ? [...current, result.url] : current);
+        added++;
+      }
+      if (added) toast.success(added === 1 ? 'Photo uploaded and ready to save.' : added + ' photos uploaded and ready to save.');
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Could not upload photos.');
+    } finally {
+      setUploadingPhotos(false);
+      setUploadProgress('');
+    }
   };
 
-  const removePhoto = (url: string) => {
-    setPhotos(photos.filter((p) => p !== url));
+  const removePhoto = async (url: string) => {
+    setPhotos((current) => current.filter((photo) => photo !== url));
+    if (url.includes('.public.blob.vercel-storage.com/')) {
+      try {
+        await fetch('/api/uploads', {
+          method: 'DELETE',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ url }),
+        });
+      } catch {
+        toast.message('Photo removed from your profile. Stored copy may take a little longer to expire.');
+      }
+    }
   };
 
   const calculateAge = (dob: string | null) => {
@@ -161,22 +207,26 @@ export default function ProfilePage() {
         <h2 className="font-semibold text-foreground mb-4">Photos</h2>
         {editing ? (
           <>
-            <div className="flex gap-3 mb-4">
-              <Input
-                value={photoUrl}
-                onChange={(e) => setPhotoUrl(e.target.value)}
-                placeholder="Paste image URL..."
-                className="rounded-xl"
-                onKeyDown={(e) => e.key === 'Enter' && (e.preventDefault(), addPhoto())}
-              />
-              <Button onClick={addPhoto} className="rounded-xl" disabled={photos.length >= 6}>
-                <Camera className="w-4 h-4 mr-1" /> Add
+            <input
+              ref={photoInputRef}
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              multiple
+              className="hidden"
+              onChange={handlePhotoSelection}
+            />
+            <div className="flex flex-col sm:flex-row sm:items-center gap-3 mb-4">
+              <Button type="button" onClick={() => photoInputRef.current?.click()} className="rounded-xl" disabled={uploadingPhotos || photos.length >= 6}>
+                {uploadingPhotos ? <><Loader2 className="w-4 h-4 mr-2 animate-spin" /> Uploading…</> : <><Upload className="w-4 h-4 mr-2" /> Choose photos</>}
               </Button>
+              <p className="text-xs text-muted-foreground">Select from your computer or phone gallery. JPEG, PNG or WebP · up to 5 MB each · 6 photos maximum.</p>
             </div>
+            {uploadProgress && <p className="text-xs text-primary mb-3">{uploadProgress}</p>}
             <div className="grid grid-cols-3 gap-3">
               {photos.map((url, i) => (
-                <div key={url} className="relative group aspect-square rounded-xl overflow-hidden border border-border">
-                  <Image width={1200} height={800} unoptimized src={url} alt={`Photo ${i + 1}`} className="w-full h-full object-cover" />
+                <div key={url} className="relative group aspect-square rounded-xl overflow-hidden border border-border bg-secondary">
+                  <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 text-muted-foreground text-xs p-2 text-center"><Camera className="w-6 h-6" />Photo unavailable — remove and re-upload</div>
+                  <Image width={1200} height={800} unoptimized src={url} alt={'Photo ' + (i + 1)} onError={(event) => { event.currentTarget.style.display = 'none'; }} className="relative w-full h-full object-cover" />
                   {i === 0 && (
                     <div className="absolute bottom-0 left-0 right-0 bg-primary/90 text-white text-xs py-1 text-center font-medium">Main</div>
                   )}
@@ -195,8 +245,9 @@ export default function ProfilePage() {
         ) : (
           <div className="grid grid-cols-3 gap-3">
             {photos.length > 0 ? photos.map((url, i) => (
-              <div key={i} className="aspect-square rounded-xl overflow-hidden border border-border">
-                <Image width={1200} height={800} unoptimized src={url} alt={`Photo ${i + 1}`} className="w-full h-full object-cover" />
+              <div key={i} className="relative aspect-square rounded-xl overflow-hidden border border-border bg-secondary">
+                <div className="absolute inset-0 flex items-center justify-center text-muted-foreground text-xs text-center p-2">Photo unavailable</div>
+                <Image width={1200} height={800} unoptimized src={url} alt={'Photo ' + (i + 1)} onError={(event) => { event.currentTarget.style.display = 'none'; }} className="relative w-full h-full object-cover" />
               </div>
             )) : (
               <p className="text-sm text-muted-foreground col-span-3">No photos yet.</p>
