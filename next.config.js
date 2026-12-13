@@ -5,7 +5,10 @@ const nextConfig = {
   },
   images: { unoptimized: true },
   swcMinify: true,
-  experimental: { serverActions: true },
+  experimental: {
+    serverActions: true,
+    serverComponentsExternalPackages: ['@vercel/blob'],
+  },
 };
 
 module.exports = nextConfig;
