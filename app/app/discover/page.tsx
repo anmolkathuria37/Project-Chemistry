@@ -5,7 +5,7 @@ import Image from 'next/image';
 import { useState, useEffect, useCallback } from 'react';
 import { useAuth } from '@/lib/auth-context';
 import { supabase } from '@/lib/supabase-client';
-import type { Profile, Interest } from '@/lib/supabase-client';
+import type { Profile } from '@/lib/supabase-client';
 import { Button } from '@/components/ui/button';
 import { Heart, X, Sparkles, Shield, MapPin, Briefcase, GraduationCap, ChevronLeft, ChevronRight, Undo2, Info } from 'lucide-react';
 import { toast } from 'sonner';
@@ -17,7 +17,7 @@ type DiscoveryProfile = Profile & {
 };
 
 export default function DiscoverPage() {
-  const { user, profile } = useAuth();
+  const { user } = useAuth();
   const [profiles, setProfiles] = useState<DiscoveryProfile[]>([]);
   const [currentIndex, setCurrentIndex] = useState(0);
   const [loading, setLoading] = useState(true);
@@ -36,199 +36,26 @@ export default function DiscoverPage() {
     return age;
   };
 
-  const calculateCompatibility = useCallback((target: Profile, myInterests: string[], theirInterests: string[]): { score: number; reasons: string[]; shared: string[] } => {
-    const shared = myInterests.filter((i) => theirInterests.includes(i));
-    const interestScore = Math.min(40, (shared.length / Math.max(1, Math.max(myInterests.length, theirInterests.length))) * 40);
-    const bioScore = target.bio && target.bio.length > 50 ? 15 : 5;
-    const photoScore = Math.min(15, (target.photos?.length || 0) * 3);
-    const profileScore = (target.occupation ? 10 : 0) + (target.education ? 10 : 0) + (target.neighborhood ? 10 : 0);
-    const baseScore = 20;
-    const score = Math.round(baseScore + interestScore + bioScore + photoScore + profileScore);
-
-    const reasons: string[] = [];
-    if (shared.length >= 3) reasons.push(`You share ${shared.length} interests`);
-    else if (shared.length > 0) reasons.push(`You both like ${shared.slice(0, 2).join(' and ')}`);
-    if (target.neighborhood && profile?.neighborhood && target.neighborhood === profile.neighborhood) {
-      reasons.push(`You're both in ${target.neighborhood}`);
-    }
-    if (target.occupation) reasons.push(`${target.occupation}`);
-    if (target.education) reasons.push(`${target.education}`);
-    if (reasons.length === 0) reasons.push('New to your area');
-
-    return { score: Math.min(99, score), reasons, shared };
-  }, [profile]);
-
   const fetchProfiles = useCallback(async () => {
     if (!user) return;
     setLoading(true);
-
     try {
-      // Get my interests
-      const { data: myInterestRows } = await supabase
-        .from('user_interests')
-        .select('interest_id')
-        .eq('user_id', user.id);
-      const myInterestIds = myInterestRows?.map((r) => r.interest_id) || [];
-
-      // Get interest names
-      let myInterestNames: string[] = [];
-      if (myInterestIds.length > 0) {
-        const { data: myInterestsData } = await supabase
-          .from('interests')
-          .select('name')
-          .in('id', myInterestIds);
-        myInterestNames = myInterestsData?.map((i) => i.name) || [];
-      }
-
-      // Get profiles I've already liked or passed
-      const { data: likedRows } = await supabase
-        .from('likes')
-        .select('liked_id')
-        .eq('liker_id', user.id);
-      const likedIds = likedRows?.map((r) => r.liked_id) || [];
-
-      const { data: passedRows } = await supabase
-        .from('passes')
-        .select('passed_id')
-        .eq('passer_id', user.id);
-      const passedIds = passedRows?.map((r) => r.passed_id) || [];
-
-      // Get profiles I've blocked
-      const { data: blockedRows } = await supabase
-        .from('blocks')
-        .select('blocked_id')
-        .eq('blocker_id', user.id);
-      const blockedIds = blockedRows?.map((r) => r.blocked_id) || [];
-
-      // Get who blocked me
-      const { data: blockedMeRows } = await supabase
-        .from('blocks')
-        .select('blocker_id')
-        .eq('blocked_id', user.id);
-      const blockedMeIds = blockedMeRows?.map((r) => r.blocker_id) || [];
-
-      const excludeIds = [...likedIds, ...passedIds, ...blockedIds, ...blockedMeIds, user.id];
-
-      // Apply the member's own discovery preferences before returning candidate profiles.
-      const { data: preference } = await supabase
-        .from('preferences')
-        .select('age_min, age_max, interested_in')
-        .eq('user_id', user.id)
-        .maybeSingle();
-      // const interestedGenders = Array.isArray(preference?.interested_in)
-      //   ? preference.interested_in.filter((value: unknown): value is string => typeof value === 'string')
-      //   : [];
-      // const interestedGenders = Array.isArray(preference?.interested_in)
-      // ? preference.interested_in.filter(
-      //     (value: unknown): value is string => typeof value === 'string'
-      //   )
-      // : [];
-
-      // const interestedGenders = Array.isArray(preference?.interested_in)
-      //   ? preference.interested_in!.filter(
-      //       (value: unknown): value is string => typeof value === 'string'
-      //     )
-      //   : [];
-      const interestedIn = preference?.interested_in;
-      const interestedGenders = Array.isArray(interestedIn)
-        ? interestedIn.filter(
-          (value: unknown): value is string => typeof value === 'string'
-        )
-        : [];
-
-
-      let candidateQuery = supabase
-        .from('profiles')
-        .select('*')
-        .neq('id', user.id)
-        .eq('onboarding_completed', true)
-        .not('id', 'in', `(${excludeIds.join(',')})`);
-
-      if (interestedGenders.length > 0) {
-        candidateQuery = candidateQuery.in('gender', interestedGenders);
-      }
-
-      // if (preference && typeof preference.age_min === 'number' && typeof preference.age_max === 'number') {
-      //     const today = new Date();
-      //     const oldestBirthDate = new Date(today);
-      //     oldestBirthDate.setFullYear(today.getFullYear() - preference.age_max - 1);
-      //     oldestBirthDate.setDate(oldestBirthDate.getDate() + 1);
-      //     const youngestBirthDate = new Date(today);
-      //     youngestBirthDate.setFullYear(today.getFullYear() - preference.age_min);
-      //     const asDate = (date: Date) => date.toISOString().slice(0, 10);
-      //     candidateQuery = candidateQuery
-      //       .gte('date_of_birth', asDate(oldestBirthDate))
-      //       .lte('date_of_birth', asDate(youngestBirthDate));
-      //   }
-      if (
-        preference &&
-        typeof preference.age_min === 'number' &&
-        typeof preference.age_max === 'number'
-      ) {
-        const today = new Date();
-        const oldestBirthDate = new Date(today);
-        oldestBirthDate.setFullYear(today.getFullYear() - preference.age_max - 1);
-        oldestBirthDate.setDate(oldestBirthDate.getDate() + 1);
-        const youngestBirthDate = new Date(today);
-        youngestBirthDate.setFullYear(today.getFullYear() - preference.age_min);
-        const asDate = (date: Date) => date.toISOString().slice(0, 10);
-        candidateQuery = candidateQuery
-          .gte('date_of_birth', asDate(oldestBirthDate))
-          .lte('date_of_birth', asDate(youngestBirthDate));
-      }
-
-      const { data: candidates } = await candidateQuery.limit(20);
-
-      if (!candidates || candidates.length === 0) {
-        setProfiles([]);
-        setLoading(false);
-        return;
-      }
-
-      // Fetch interests for all candidates
-      const candidateIds = candidates.map((c) => c.id);
-      const { data: allUserInterests } = await supabase
-        .from('user_interests')
-        .select('user_id, interest_id')
-        .in('user_id', candidateIds);
-
-      const { data: allInterests } = await supabase
-        .from('interests')
-        .select('id, name');
-
-      const interestMap = new Map(allInterests?.map((i) => [i.id, i.name]) || []);
-      const userInterestsMap = new Map<string, string[]>();
-
-      allUserInterests?.forEach((ui) => {
-        const existing = userInterestsMap.get(ui.user_id) || [];
-        const name = interestMap.get(ui.interest_id);
-        if (name) existing.push(name);
-        userInterestsMap.set(ui.user_id, existing);
-      });
-
-      const enriched: DiscoveryProfile[] = candidates.map((c) => {
-        const theirInterests = userInterestsMap.get(c.id) || [];
-        const { score, reasons, shared } = calculateCompatibility(c, myInterestNames, theirInterests);
-        return {
-          ...c,
-          shared_interests: shared,
-          compatibility: score,
-          match_reasons: reasons,
-        };
-      });
-
-      // Sort by compatibility
-      enriched.sort((a, b) => b.compatibility - a.compatibility);
-      setProfiles(enriched);
+      const response = await fetch('/api/recommendations', { cache: 'no-store' });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || 'Could not load smart matches.');
+      setProfiles(Array.isArray(result.profiles) ? result.profiles as DiscoveryProfile[] : []);
+      setCurrentIndex(0);
     } catch (err) {
-      console.error('Fetch error:', err);
+      console.error('Smart recommendations error:', err);
+      toast.error(err instanceof Error ? err.message : 'Could not load smart matches.');
+      setProfiles([]);
     } finally {
       setLoading(false);
     }
-  }, [user, calculateCompatibility]);
+  }, [user]);
 
   useEffect(() => {
-    fetchProfiles();
+    void fetchProfiles();
   }, [fetchProfiles]);
 
   const currentProfile = profiles[currentIndex];
