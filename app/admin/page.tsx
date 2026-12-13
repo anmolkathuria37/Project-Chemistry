@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import Link from 'next/link';
 import { Activity, AlertTriangle, CalendarHeart, CheckCircle2, CircleDollarSign, HeartHandshake, Loader2, PlugZap, RefreshCw, Users, MessageCircle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 
@@ -70,6 +71,11 @@ export default function AdminPage() {
             Refresh metrics
           </Button>
         </header>
+
+        <nav aria-label="Admin tools" className="mt-5 flex flex-wrap gap-3">
+          <Link href="/admin/content" className="rounded-xl border border-border px-4 py-2 text-sm font-medium hover:bg-muted">Content management</Link>
+          <Link href="/admin/safety" className="rounded-xl border border-border px-4 py-2 text-sm font-medium hover:bg-muted">Trust & safety queue</Link>
+        </nav>
 
         {error && (
           <div role="alert" className="mt-6 rounded-2xl border border-destructive/30 bg-destructive/5 p-4 text-sm">
