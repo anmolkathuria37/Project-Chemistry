@@ -60,7 +60,7 @@ export async function GET() {
 
     const history = await prisma.userInterest.findMany({
       where: { userId: { in: [...positiveIds, ...negativeIds] } },
-      include: { interest: { select: { name: true } } },
+      include: { interest: { select: { name: true, category: true } } },
     });
     const positive = new Map<string, number>();
     const negative = new Map<string, number>();
@@ -89,7 +89,7 @@ export async function GET() {
       orderBy: { updatedAt: 'desc' },
       include: {
         preferences: true,
-        interests: { include: { interest: { select: { name: true } } } },
+        interests: { include: { interest: { select: { name: true, category: true } } } },
       },
     });
 
