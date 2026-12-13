@@ -53,7 +53,7 @@ export function AppNav() {
           </Link>
 
           <nav className="hidden md:flex items-center gap-1">
-            {NAV_ITEMS.filter((item) => item.href !== '/app/ai-planner').map((item) => {
+            {NAV_ITEMS.map((item) => {
               const isActive = pathname === item.href;
               return (
                 <Link
@@ -119,7 +119,7 @@ export function AppNav() {
       {/* Mobile bottom nav */}
       <nav className="fixed bottom-0 left-0 right-0 z-40 md:hidden bg-card/90 backdrop-blur-md border-t border-border/50">
         <div className="flex items-center justify-around h-16">
-          {NAV_ITEMS.map((item) => {
+          {NAV_ITEMS.filter((item) => item.href !== '/app/ai-planner').map((item) => {
             const isActive = pathname === item.href;
             return (
               <Link
