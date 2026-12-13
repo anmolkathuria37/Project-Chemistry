@@ -78,8 +78,13 @@ export async function GET() {
     });
 
     const candidates = await prisma.user.findMany({
-      where: { onboardingCompleted: true, dateOfBirth: { not: null }, id: { notIn: excluded } },
-      take: 160,
+      where: {
+        onboardingCompleted: true,
+        dateOfBirth: { not: null },
+        id: { notIn: excluded },
+        ...(interestedIn.length ? { gender: { in: interestedIn } } : {}),
+      },
+      take: 500,
       orderBy: { updatedAt: 'desc' },
       include: {
         preferences: true,
