@@ -68,7 +68,7 @@ export async function GET() {
       target.set(item.interest.name, (target.get(item.interest.name) ?? 0) + 1);
     }
     const affinity = new Map<string, number>();
-    for (const name of new Set([...positive.keys(), ...negative.keys()])) {
+    for (const name of Array.from(new Set([...positive.keys(), ...negative.keys()]))) {
       affinity.set(name, (positive.get(name) ?? 0) - (negative.get(name) ?? 0));
     }
 
