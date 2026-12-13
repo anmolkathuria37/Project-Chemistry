@@ -100,9 +100,11 @@ export async function GET() {
         ? theirInterests.reduce((sum, name) => sum + (affinity.get(name) ?? 0), 0) / theirInterests.length
         : 0;
       const personalized = Math.max(0, Math.min(1, 0.5 + interestAffinity * 0.12));
-      const sameIntent = preference?.lookingFor && candidate.preference?.lookingFor
-        ? (preference.lookingFor === candidate.preference.lookingFor ? 1 : 0.25)
+      const hasIntentData = Boolean(preference?.lookingFor && candidate.preference?.lookingFor);
+      const sameIntent = hasIntentData
+        ? (preference!.lookingFor === candidate.preference!.lookingFor ? 1 : 0.25)
         : 0.5;
+      const intentAligned = hasIntentData && preference!.lookingFor === candidate.preference!.lookingFor;
       const sameNeighborhood = Boolean(me.neighborhood && candidate.neighborhood && me.neighborhood.toLowerCase() === candidate.neighborhood.toLowerCase());
       const sameCity = Boolean(me.city && candidate.city && me.city.toLowerCase() === candidate.city.toLowerCase());
       const completeness = Math.max(0, Math.min(100, candidate.profileCompletion)) / 100;
@@ -120,7 +122,7 @@ export async function GET() {
       if (shared.length) reasons.push(`You share ${shared.length} interest${shared.length === 1 ? '' : 's'}`);
       if (sameNeighborhood) reasons.push(`You're both in ${candidate.neighborhood}`);
       else if (sameCity) reasons.push(`Both in ${candidate.city}`);
-      if (sameIntent) reasons.push('Your relationship intentions align');
+      if (intentAligned) reasons.push('Your relationship intentions align');
       if (inboundLike) reasons.push('They liked your profile');
       if (!reasons.length) reasons.push('A promising profile to explore');
       return [{
