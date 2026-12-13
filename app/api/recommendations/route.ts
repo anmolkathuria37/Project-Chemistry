@@ -90,7 +90,7 @@ export async function GET() {
       const candidateInterestedIn = strings(candidate.preferences?.interestedIn);
       if (interestedIn.length && (!candidate.gender || !interestedIn.includes(candidate.gender))) return [];
       if (candidateInterestedIn.length && (!me.gender || !candidateInterestedIn.includes(me.gender))) return [];
-      if (candidate.preferences && (myAge < candidate.preference.ageMin || myAge > candidate.preference.ageMax)) return [];
+      if (candidate.preferences && (myAge < candidate.preferences.ageMin || myAge > candidate.preferences.ageMax)) return [];
 
       const theirInterests = candidate.interests.map((item) => item.interest.name);
       const shared = myInterests.filter((name) => theirInterests.includes(name));
@@ -104,7 +104,7 @@ export async function GET() {
       const sameIntent = hasIntentData
         ? (preference!.lookingFor === candidate.preferences!.lookingFor ? 1 : 0.25)
         : 0.5;
-      const intentAligned = hasIntentData && preference!.lookingFor === candidate.preference!.lookingFor;
+      const intentAligned = hasIntentData && preference!.lookingFor === candidate.preferences!.lookingFor;
       const sameNeighborhood = Boolean(me.neighborhood && candidate.neighborhood && me.neighborhood.toLowerCase() === candidate.neighborhood.toLowerCase());
       const sameCity = Boolean(me.city && candidate.city && me.city.toLowerCase() === candidate.city.toLowerCase());
       const completeness = Math.max(0, Math.min(100, candidate.profileCompletion)) / 100;
