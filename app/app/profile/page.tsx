@@ -79,7 +79,9 @@ export default function ProfilePage() {
     setUploadingPhotos(true);
     let added = 0;
     try {
-      for (const [index, file] of selected.slice(0, available).entries()) {
+      const filesToUpload = selected.slice(0, available);
+      for (let index = 0; index < filesToUpload.length; index++) {
+        const file = filesToUpload[index];
         if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
           toast.error(file.name + ': choose a JPEG, PNG or WebP image.');
           continue;
