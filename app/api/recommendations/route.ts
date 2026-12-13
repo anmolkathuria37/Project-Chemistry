@@ -33,7 +33,7 @@ export async function GET() {
   try {
     const me = await prisma.user.findUnique({
       where: { id: userId },
-      include: { preference: true, interests: { include: { interest: { select: { name: true } } } } },
+      include: { preferences: true, interests: { include: { interest: { select: { name: true } } } } },
     });
     if (!me || !me.dateOfBirth) return NextResponse.json({ error: 'Complete your adult profile to discover matches.' }, { status: 400 });
 
@@ -52,7 +52,7 @@ export async function GET() {
 
     const myAge = ageOn(me.dateOfBirth);
     const myInterests = me.interests.map((item) => item.interest.name);
-    const preference = me.preference;
+    const preference = me.preferences;
     const interestedIn = strings(preference?.interestedIn);
     const positiveIds = likes.map((x) => x.likedId);
     const negativeIds = passes.map((x) => x.passedId);
@@ -77,7 +77,7 @@ export async function GET() {
       take: 160,
       orderBy: { updatedAt: 'desc' },
       include: {
-        preference: true,
+        preferences: true,
         interests: { include: { interest: { select: { name: true } } } },
       },
     });
@@ -87,10 +87,10 @@ export async function GET() {
       if (!candidate.dateOfBirth) return [];
       const candidateAge = ageOn(candidate.dateOfBirth);
       if (preference && (candidateAge < preference.ageMin || candidateAge > preference.ageMax)) return [];
-      const candidateInterestedIn = strings(candidate.preference?.interestedIn);
+      const candidateInterestedIn = strings(candidate.preferences?.interestedIn);
       if (interestedIn.length && (!candidate.gender || !interestedIn.includes(candidate.gender))) return [];
       if (candidateInterestedIn.length && (!me.gender || !candidateInterestedIn.includes(me.gender))) return [];
-      if (candidate.preference && (myAge < candidate.preference.ageMin || myAge > candidate.preference.ageMax)) return [];
+      if (candidate.preferences && (myAge < candidate.preference.ageMin || myAge > candidate.preference.ageMax)) return [];
 
       const theirInterests = candidate.interests.map((item) => item.interest.name);
       const shared = myInterests.filter((name) => theirInterests.includes(name));
@@ -100,9 +100,9 @@ export async function GET() {
         ? theirInterests.reduce((sum, name) => sum + (affinity.get(name) ?? 0), 0) / theirInterests.length
         : 0;
       const personalized = Math.max(0, Math.min(1, 0.5 + interestAffinity * 0.12));
-      const hasIntentData = Boolean(preference?.lookingFor && candidate.preference?.lookingFor);
+      const hasIntentData = Boolean(preference?.lookingFor && candidate.preferences?.lookingFor);
       const sameIntent = hasIntentData
-        ? (preference!.lookingFor === candidate.preference!.lookingFor ? 1 : 0.25)
+        ? (preference!.lookingFor === candidate.preferences!.lookingFor ? 1 : 0.25)
         : 0.5;
       const intentAligned = hasIntentData && preference!.lookingFor === candidate.preference!.lookingFor;
       const sameNeighborhood = Boolean(me.neighborhood && candidate.neighborhood && me.neighborhood.toLowerCase() === candidate.neighborhood.toLowerCase());
