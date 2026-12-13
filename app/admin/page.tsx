@@ -74,6 +74,7 @@ export default function AdminPage() {
 
         <nav aria-label="Admin tools" className="mt-5 flex flex-wrap gap-3">
           <Link href="/admin/content" className="rounded-xl border border-border px-4 py-2 text-sm font-medium hover:bg-muted">Content management</Link>
+          <Link href="/admin/members" className="rounded-xl border border-border px-4 py-2 text-sm font-medium hover:bg-muted">Member management</Link>
           <Link href="/admin/safety" className="rounded-xl border border-border px-4 py-2 text-sm font-medium hover:bg-muted">Trust & safety queue</Link>
         </nav>
 
