@@ -25,6 +25,7 @@ const NAV_ITEMS = [
   { href: '/app/matches', label: 'Matches', icon: Heart },
   { href: '/app/messages', label: 'Messages', icon: MessageCircle },
   { href: '/app/planner', label: 'Date Planner', icon: Calendar },
+  { href: '/app/ai-planner', label: 'AI Date Coach', icon: Sparkles },
   { href: '/app/experiences', label: 'Experiences', icon: MapPin },
   { href: '/app/get-ready', label: 'Get Date Ready', icon: Shirt },
 ];
@@ -52,7 +53,7 @@ export function AppNav() {
           </Link>
 
           <nav className="hidden md:flex items-center gap-1">
-            {NAV_ITEMS.map((item) => {
+            {NAV_ITEMS.filter((item) => item.href !== '/app/ai-planner').map((item) => {
               const isActive = pathname === item.href;
               return (
                 <Link
@@ -93,6 +94,9 @@ export function AppNav() {
                   </div>
                 </DropdownMenuLabel>
                 <DropdownMenuSeparator />
+                <DropdownMenuItem onClick={() => router.push('/app/ai-planner')}>
+                  <Sparkles className="mr-2 h-4 w-4" /> AI Date Coach
+                </DropdownMenuItem>
                 <DropdownMenuItem onClick={() => router.push('/app/profile')}>
                   <User className="mr-2 h-4 w-4" /> Profile
                 </DropdownMenuItem>
